@@ -1,19 +1,28 @@
 'use server';
 
+import { auth, signIn } from '@/Services/auth';
 import { sql } from '@vercel/postgres';
 import { AuthError } from 'next-auth';
-import { signIn } from 'next-auth/react';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 
+async function requireUser() {
+  const session = await auth();
+  if (!session?.user) {
+    throw new Error('Unauthorized.');
+  }
+}
+
 // Insert Action
 
 const FormSchema = z.object({
-  id: z.string(),
-  customerId: z.string({
-    invalid_type_error: 'Please select a customer.',
-  }),
+  id: z.string().uuid(),
+  customerId: z
+    .string({
+      invalid_type_error: 'Please select a customer.',
+    })
+    .uuid({ message: 'Please select a customer.' }),
   amount: z.coerce
     .number()
     .gt(0, { message: 'Please enter an amount greater than $0.' }),
@@ -35,6 +44,7 @@ export type State = {
 };
 
 export async function createInvoice(prevState: State, formData: FormData) {
+  await requireUser();
   //Tip: If you're working with forms that have many fields, you may want to consider using the entries() method with JavaScript's Object.fromEntries(). For example:
   //const rawFormData = Object.fromEntries(formData.entries())
   const validatedFields = CreateInvoice.safeParse({
@@ -79,6 +89,13 @@ export async function updateInvoice(
   prevState: State,
   formData: FormData,
 ) {
+  await requireUser();
+
+  const parsedId = z.string().uuid().safeParse(id);
+  if (!parsedId.success) {
+    return { message: 'Invalid invoice id.' };
+  }
+
   const validatedFields = UpdateInvoice.safeParse({
     customerId: formData.get('customerId'),
     amount: formData.get('amount'),
@@ -99,7 +116,7 @@ export async function updateInvoice(
     await sql`
               UPDATE invoices
               SET customer_id = ${customerId}, amount = ${amountInCents}, status = ${status}
-              WHERE id = ${id}
+              WHERE id = ${parsedId.data}
             `;
   } catch (e) {
     return { message: 'Database Error: Failed to Update Invoice.' };
@@ -110,8 +127,15 @@ export async function updateInvoice(
 }
 
 export async function deleteInvoice(id: string) {
+  await requireUser();
+
+  const parsedId = z.string().uuid().safeParse(id);
+  if (!parsedId.success) {
+    return { message: 'Invalid invoice id.' };
+  }
+
   try {
-    await sql`DELETE FROM invoices WHERE id = ${id}`;
+    await sql`DELETE FROM invoices WHERE id = ${parsedId.data}`;
     revalidatePath('/dashboard/invoices');
     return { message: 'Deleted Invoice.' };
   } catch (e) {
@@ -126,7 +150,7 @@ export async function authenticate(
   formData: FormData,
 ) {
   try {
-    await signIn('credentials', {}, formData);
+    await signIn('credentials', formData);
   } catch (error) {
     if (error instanceof AuthError) {
       switch (error.type) {
