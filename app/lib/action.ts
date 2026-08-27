@@ -7,7 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 
-// Insert Action
+const INVOICES_PATH = '/dashboard/invoices';
 
 const FormSchema = z.object({
   id: z.string(),
@@ -23,7 +23,7 @@ const FormSchema = z.object({
   date: z.string(),
 });
 
-const CreateInvoice = FormSchema.omit({ id: true, date: true });
+const InvoiceFields = FormSchema.omit({ id: true, date: true });
 
 export type State = {
   errors?: {
@@ -34,21 +34,38 @@ export type State = {
   message?: string | null;
 };
 
-export async function createInvoice(prevState: State, formData: FormData) {
-  //Tip: If you're working with forms that have many fields, you may want to consider using the entries() method with JavaScript's Object.fromEntries(). For example:
-  //const rawFormData = Object.fromEntries(formData.entries())
-  const validatedFields = CreateInvoice.safeParse({
+//Tip: If you're working with forms that have many fields, you may want to consider using the entries() method with JavaScript's Object.fromEntries(). For example:
+//const rawFormData = Object.fromEntries(formData.entries())
+function parseInvoiceForm(formData: FormData) {
+  return InvoiceFields.safeParse({
     customerId: formData.get('customerId'),
     amount: formData.get('amount'),
     status: formData.get('status'),
   });
+}
+
+function validationFailure(
+  error: z.ZodError<z.infer<typeof InvoiceFields>>,
+): State {
+  return {
+    errors: error.flatten().fieldErrors,
+    message: 'Missing Fields. Failed to Create Invoice.',
+  };
+}
+
+function refreshInvoices(): never {
+  revalidatePath(INVOICES_PATH);
+  redirect(INVOICES_PATH);
+}
+
+// Insert Action
+
+export async function createInvoice(prevState: State, formData: FormData) {
+  const validatedFields = parseInvoiceForm(formData);
 
   // If form validation fails, return errors early. Otherwise, continue.
   if (!validatedFields.success) {
-    return {
-      errors: validatedFields.error.flatten().fieldErrors,
-      message: 'Missing Fields. Failed to Create Invoice.',
-    };
+    return validationFailure(validatedFields.error);
   }
 
   const { customerId, amount, status } = validatedFields.data;
@@ -66,30 +83,20 @@ export async function createInvoice(prevState: State, formData: FormData) {
     };
   }
 
-  revalidatePath('/dashboard/invoices');
-  redirect('/dashboard/invoices');
+  refreshInvoices();
 }
 
 // Update Action
-
-const UpdateInvoice = FormSchema.omit({ id: true, date: true });
 
 export async function updateInvoice(
   id: string,
   prevState: State,
   formData: FormData,
 ) {
-  const validatedFields = UpdateInvoice.safeParse({
-    customerId: formData.get('customerId'),
-    amount: formData.get('amount'),
-    status: formData.get('status'),
-  });
+  const validatedFields = parseInvoiceForm(formData);
 
   if (!validatedFields.success) {
-    return {
-      errors: validatedFields.error.flatten().fieldErrors,
-      message: 'Missing Fields. Failed to Create Invoice.',
-    };
+    return validationFailure(validatedFields.error);
   }
 
   const { customerId, amount, status } = validatedFields.data;
@@ -105,14 +112,13 @@ export async function updateInvoice(
     return { message: 'Database Error: Failed to Update Invoice.' };
   }
 
-  revalidatePath('/dashboard/invoices');
-  redirect('/dashboard/invoices');
+  refreshInvoices();
 }
 
 export async function deleteInvoice(id: string) {
   try {
     await sql`DELETE FROM invoices WHERE id = ${id}`;
-    revalidatePath('/dashboard/invoices');
+    revalidatePath(INVOICES_PATH);
     return { message: 'Deleted Invoice.' };
   } catch (e) {
     return { message: 'Database Error: Failed to Delete Invoice.' };

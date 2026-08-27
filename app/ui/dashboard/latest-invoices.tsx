@@ -1,9 +1,9 @@
 import { fetchLatestInvoices } from '@/app/lib/data';
 import { LatestInvoice } from '@/app/lib/definitions';
 import { lusitana } from '@/app/ui/fonts';
+import { CustomerAvatar } from '@/app/ui/customer-avatar';
 import { ArrowPathIcon } from '@heroicons/react/24/outline';
 import clsx from 'clsx';
-import Image from 'next/image';
 
 export default async function LatestInvoices() {
   const latestInvoices: LatestInvoice[] = await fetchLatestInvoices();
@@ -29,12 +29,11 @@ export default async function LatestInvoices() {
                 )}
               >
                 <div className="flex items-center">
-                  <Image
-                    src={invoice.image_url}
-                    alt={`${invoice.name}'s profile picture`}
+                  <CustomerAvatar
+                    name={invoice.name}
+                    imageUrl={invoice.image_url}
+                    size={32}
                     className="mr-4 rounded-full"
-                    width={32}
-                    height={32}
                   />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold md:text-base">

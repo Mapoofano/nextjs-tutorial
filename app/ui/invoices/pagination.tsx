@@ -1,21 +1,17 @@
 'use client';
 
+import { useSearchParamsUrl } from '@/app/lib/hooks';
 import { generatePagination } from '@/app/lib/utils';
 import { ArrowLeftIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
 import clsx from 'clsx';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
 
 export default function Pagination({ totalPages }: { totalPages: number }) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const { searchParams, buildUrl } = useSearchParamsUrl();
   const currentPage = Number(searchParams.get('page')) || 1;
 
-  const createPageURL = (pageNumber: number | string) => {
-    const params = new URLSearchParams(searchParams);
-    params.set('page', pageNumber.toString());
-    return `${pathname}?${params.toString()}`;
-  };
+  const createPageURL = (pageNumber: number | string) =>
+    buildUrl({ page: pageNumber.toString() });
   // NOTE: comment in this code when you get to this point in the course
 
   const allPages = generatePagination(currentPage, totalPages);
@@ -84,12 +80,14 @@ function PaginationNumber({
     },
   );
 
-  return isActive || position === 'middle' ? (
-    <div className={className}>{page}</div>
-  ) : (
-    <Link href={href} className={className}>
+  return (
+    <PaginationCell
+      href={href}
+      className={className}
+      isInert={isActive || position === 'middle'}
+    >
       {page}
-    </Link>
+    </PaginationCell>
   );
 }
 
@@ -119,11 +117,29 @@ function PaginationArrow({
       <ArrowRightIcon className="w-4" />
     );
 
-  return isDisabled ? (
-    <div className={className}>{icon}</div>
+  return (
+    <PaginationCell href={href} className={className} isInert={isDisabled}>
+      {icon}
+    </PaginationCell>
+  );
+}
+
+function PaginationCell({
+  href,
+  className,
+  isInert,
+  children,
+}: {
+  href: string;
+  className: string;
+  isInert?: boolean;
+  children: React.ReactNode;
+}) {
+  return isInert ? (
+    <div className={className}>{children}</div>
   ) : (
     <Link className={className} href={href}>
-      {icon}
+      {children}
     </Link>
   );
 }
