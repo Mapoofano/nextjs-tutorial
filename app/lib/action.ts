@@ -135,6 +135,15 @@ export async function deleteInvoice(
 
 // Authentication
 
+function isRedirectError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'digest' in error &&
+    typeof error.digest === 'string' &&
+    error.digest.startsWith('NEXT_REDIRECT')
+  );
+}
+
 export async function authenticate(
   prevState: string | undefined,
   formData: FormData,
@@ -150,7 +159,9 @@ export async function authenticate(
           return 'Something went wrong.';
       }
     }
-    console.error('Authentication Error:', error);
+    if (!isRedirectError(error)) {
+      console.error('Authentication Error:', error);
+    }
     throw error;
   }
 }
