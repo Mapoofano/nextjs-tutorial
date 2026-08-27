@@ -25,16 +25,25 @@ export const { auth, signIn, signOut } = NextAuth({
           .object({ email: z.string().email(), password: z.string().min(6) })
           .safeParse(credentials);
 
-        if (parsedCredentials.success) {
-          const { email, password } = parsedCredentials.data;
-          const user = await getUser(email);
-          if (!user) return null;
-          const passwordsMatch = await bcrypt.compare(password, user.password);
-
-          if (passwordsMatch) return user;
+        if (!parsedCredentials.success) {
+          console.error(
+            'Invalid credentials: failed to parse credentials.',
+            parsedCredentials.error.issues,
+          );
+          return null;
         }
 
-        console.log('Invalid credentials');
+        const { email, password } = parsedCredentials.data;
+        const user = await getUser(email);
+        if (!user) {
+          console.error('Invalid credentials: no user found for email.');
+          return null;
+        }
+
+        const passwordsMatch = await bcrypt.compare(password, user.password);
+        if (passwordsMatch) return user;
+
+        console.error('Invalid credentials: password does not match.');
         return null;
       },
     }),

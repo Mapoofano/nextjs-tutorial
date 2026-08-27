@@ -2,7 +2,7 @@
 
 import { sql } from '@vercel/postgres';
 import { AuthError } from 'next-auth';
-import { signIn } from 'next-auth/react';
+import { signIn } from '@/Services/auth';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
@@ -34,7 +34,14 @@ export type State = {
   message?: string | null;
 };
 
-export async function createInvoice(prevState: State, formData: FormData) {
+export type DeleteState = {
+  message?: string | null;
+};
+
+export async function createInvoice(
+  prevState: State,
+  formData: FormData,
+): Promise<State> {
   //Tip: If you're working with forms that have many fields, you may want to consider using the entries() method with JavaScript's Object.fromEntries(). For example:
   //const rawFormData = Object.fromEntries(formData.entries())
   const validatedFields = CreateInvoice.safeParse({
@@ -60,7 +67,8 @@ export async function createInvoice(prevState: State, formData: FormData) {
     INSERT INTO invoices (customer_id, amount, status, date)
     VALUES (${customerId}, ${amountInCents}, ${status}, ${date})
   `;
-  } catch (e) {
+  } catch (error) {
+    console.error('Database Error: Failed to create invoice:', error);
     return {
       message: 'Database Error: Failed to Create Invoice.',
     };
@@ -78,7 +86,7 @@ export async function updateInvoice(
   id: string,
   prevState: State,
   formData: FormData,
-) {
+): Promise<State> {
   const validatedFields = UpdateInvoice.safeParse({
     customerId: formData.get('customerId'),
     amount: formData.get('amount'),
@@ -88,7 +96,7 @@ export async function updateInvoice(
   if (!validatedFields.success) {
     return {
       errors: validatedFields.error.flatten().fieldErrors,
-      message: 'Missing Fields. Failed to Create Invoice.',
+      message: 'Missing Fields. Failed to Update Invoice.',
     };
   }
 
@@ -101,7 +109,8 @@ export async function updateInvoice(
               SET customer_id = ${customerId}, amount = ${amountInCents}, status = ${status}
               WHERE id = ${id}
             `;
-  } catch (e) {
+  } catch (error) {
+    console.error('Database Error: Failed to update invoice:', error);
     return { message: 'Database Error: Failed to Update Invoice.' };
   }
 
@@ -109,24 +118,38 @@ export async function updateInvoice(
   redirect('/dashboard/invoices');
 }
 
-export async function deleteInvoice(id: string) {
+export async function deleteInvoice(
+  id: string,
+  prevState: DeleteState | undefined,
+  formData: FormData,
+): Promise<DeleteState> {
   try {
     await sql`DELETE FROM invoices WHERE id = ${id}`;
     revalidatePath('/dashboard/invoices');
-    return { message: 'Deleted Invoice.' };
-  } catch (e) {
+    return { message: null };
+  } catch (error) {
+    console.error('Database Error: Failed to delete invoice:', error);
     return { message: 'Database Error: Failed to Delete Invoice.' };
   }
 }
 
 // Authentication
 
+function isRedirectError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'digest' in error &&
+    typeof error.digest === 'string' &&
+    error.digest.startsWith('NEXT_REDIRECT')
+  );
+}
+
 export async function authenticate(
   prevState: string | undefined,
   formData: FormData,
 ) {
   try {
-    await signIn('credentials', {}, formData);
+    await signIn('credentials', formData);
   } catch (error) {
     if (error instanceof AuthError) {
       switch (error.type) {
@@ -135,6 +158,9 @@ export async function authenticate(
         default:
           return 'Something went wrong.';
       }
+    }
+    if (!isRedirectError(error)) {
+      console.error('Authentication Error:', error);
     }
     throw error;
   }

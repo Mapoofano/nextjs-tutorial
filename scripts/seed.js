@@ -176,4 +176,5 @@ main().catch((err) => {
     'An error occurred while attempting to seed the database:',
     err,
   );
+  process.exit(1);
 });
