@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: 'Invoices | Create',
 };
 
+export const dynamic = 'force-dynamic';
+
 export default async function Page() {
   const customers = await fetchCustomers();
 

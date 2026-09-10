@@ -1,16 +1,10 @@
-import { inter } from '@/app/ui/fonts';
 import '@/app/ui/global.css';
-import { Metadata } from 'next';
- 
-export const metadata: Metadata = {
-  title: {
-    template: '%s | Acme Dashboard',
-    default: 'Acme Dashboard',
-  },
-  description: 'The official Next.js Learn Dashboard built with App Router.',
-  metadataBase: new URL('https://next-learn-dashboard.vercel.sh'),
-};
+import type { Metadata } from 'next';
 
+export const metadata: Metadata = {
+  title: 'همراه من',
+  description: 'پیشنهادهای آماده برای انجام ساده‌تر کارهای روزمره',
+};
 
 export default function RootLayout({
   children,
@@ -18,8 +12,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className={`${inter.className} antialiased`}>{children}</body>
+    <html lang="fa" dir="rtl">
+      <body>{children}</body>
     </html>
   );
 }
