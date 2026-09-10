@@ -545,7 +545,6 @@ export function PrototypeApp() {
           onQuantityChange={changeQuantity}
           onRemove={removeItem}
           onReview={() => setFlow('shopping-summary')}
-          canReview={!demoUnavailable || milkDecision !== ''}
         />
       );
     }
@@ -1091,7 +1090,6 @@ function ShoppingView({
   onQuantityChange,
   onRemove,
   onReview,
-  canReview,
 }: {
   items: ShoppingItem[];
   unavailable: boolean;
@@ -1101,7 +1099,6 @@ function ShoppingView({
   onQuantityChange: (key: string, change: number) => void;
   onRemove: (key: string) => void;
   onReview: () => void;
-  canReview: boolean;
 }) {
   const milkNeedsDecision =
     unavailable && items.some((item) => item.key === 'milk');
@@ -1249,12 +1246,12 @@ function ShoppingView({
 
       <Button
         className="h-14 w-full text-lg"
-        disabled={!canReview}
+        disabled={milkNeedsDecision}
         onClick={onReview}
       >
         بررسی نهایی خرید
       </Button>
-      {!canReview ? (
+      {milkNeedsDecision ? (
         <p className="text-center text-sm text-amber-800">
           ابتدا درباره شیر ناموجود تصمیم بگیرید.
         </p>
